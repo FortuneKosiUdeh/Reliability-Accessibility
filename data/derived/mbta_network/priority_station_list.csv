@@ -1,0 +1,11 @@
+,Station,Line,Poverty Rate,Actual Loss (s),Predicted Loss (s),Loss Reduction (s),Jobs Recovered
+1,Kendall/MIT,Red,0.126,198.2,148.7,49.4,666
+2,Fenwood Road,Green,0.182,169.7,146.4,23.2,483
+3,Mission Park,Green,0.182,165.2,146.4,18.8,411
+4,Fenway,Green,0.146,161.7,144.7,17.0,27
+5,East Somerville,Green,0.132,148.8,144.1,4.7,21
+6,North Quincy,Red,0.118,184.6,148.4,36.2,15
+7,Longwood Medical Area,Green,0.281,159.8,151.0,8.8,12
+8,Northeastern University,Green,0.333,167.0,153.4,13.5,8
+9,Museum of Fine Arts,Green,0.333,160.8,153.4,7.4,6
+10,Symphony,Green,0.333,160.7,153.4,7.3,6

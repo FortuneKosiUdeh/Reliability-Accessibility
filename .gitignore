@@ -1,0 +1,27 @@
+# ── Large raw data (never commit) ──────────────────────────────────────────
+data/raw/
+data/lamp_cache.parquet
+
+# ── Heavy derived files ─────────────────────────────────────────────────────
+data/derived/mbta_network/schedule_deviation.csv
+data/derived/mbta_network/gap1_panel.csv
+data/derived/mbta_network/tiger_temp/
+data/derived/mbta_network/time_weighted_graphs/
+data/derived/mbta_network/weather/
+
+# ── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+venv/
+.venv/
+
+# ── OS / editor ─────────────────────────────────────────────────────────────
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# ── Notebook checkpoints ─────────────────────────────────────────────────────
+.ipynb_checkpoints/

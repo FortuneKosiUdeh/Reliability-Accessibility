@@ -1,0 +1,51 @@
+{
+  "01-clean-gtfs": {
+    "script": "01-clean-gtfs.py",
+    "run_timestamp_utc": "2026-06-28T22:59:45.311223",
+    "gtfs_feed_version": "Spring 2026, 2026-04-24T19:22:06+00:00, version D",
+    "gtfs_raw_dir": "/Users/fortuneudeh/Desktop/GeotechnicalTimeTax copy/data/raw/mbta_network/gtfs/gtfs_extracted",
+    "graph_representation": "lspace",
+    "crs": "EPSG:4326",
+    "lspace_nodes": 125,
+    "lspace_edges": 126,
+    "pspace_nodes": 125,
+    "pspace_edges": 1672,
+    "rapid_transit_route_types": [
+      0,
+      1
+    ],
+    "centrality_metrics_computed": [
+      "betweenness",
+      "degree",
+      "eigenvector",
+      "closeness"
+    ],
+    "frac_largest_cc": 1.0,
+    "config_path": "/Users/fortuneudeh/Desktop/GeotechnicalTimeTax copy/config_mbta_network.json"
+  },
+  "02b-extract-from-lamp": {
+    "script": "02b-extract-from-lamp.py",
+    "run_timestamp_utc": "2026-06-30T00:26:08.774598",
+    "lamp_path": "/Users/fortuneudeh/Desktop/GeotechnicalTimeTax copy/data/lamp_cache.parquet",
+    "lamp_date_min": "2024-01-01",
+    "lamp_date_max": "2024-12-31",
+    "lamp_months": 12,
+    "lamp_revenue_only": true,
+    "rapid_routes_in_lamp": [
+      "Blue",
+      "Green-B",
+      "Green-C",
+      "Green-D",
+      "Green-E",
+      "Orange",
+      "Red"
+    ],
+    "headway_floor_s": 30,
+    "headway_cap_s": 3600,
+    "station_id_overlap_frac": 0.952,
+    "segment_match_rate": 0.9965269553948469,
+    "schedule_deviation_rows": 11848275,
+    "opmi_route_months": 84,
+    "config_path": "/Users/fortuneudeh/Desktop/GeotechnicalTimeTax copy/config_mbta_network.json"
+  }
+}
