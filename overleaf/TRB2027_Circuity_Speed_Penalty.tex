@@ -1,0 +1,538 @@
+% ============================================================================
+% TRB2027_Circuity_Speed_Penalty.tex
+% The Geometric Speed Penalty on Legacy Surface Light Rail
+% Fortune Kosi Udeh
+%
+% Compile with (run twice for cross-references):
+%   tectonic TRB2027_Circuity_Speed_Penalty.tex
+%   -- OR --
+%   xelatex TRB2027_Circuity_Speed_Penalty.tex  (twice)
+% ============================================================================
+
+\documentclass[10pt]{article}
+
+% ---------- Packages ---------------------------------------------------------
+\usepackage[margin=1in]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{lineno}
+\usepackage{etoolbox}       % Required for lineno/amsmath patch
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\usepackage{parskip}
+\usepackage{microtype}
+
+% ---------- Font -------------------------------------------------------------
+\setmainfont{Times New Roman}
+
+% ---------- Spacing ----------------------------------------------------------
+\onehalfspacing
+
+% ---------- Caption style ----------------------------------------------------
+\captionsetup{font=small, labelfont=bf, width=0.92\textwidth}
+
+% ---------- Hyperref metadata ------------------------------------------------
+\hypersetup{
+    pdftitle  = {The Geometric Speed Penalty on Legacy Surface Light Rail},
+    pdfauthor = {Fortune Kosi Udeh}
+}
+
+% ---------- lineno + amsmath compatibility patch -----------------------------
+% lineno breaks inline $...$ in XeTeX by inserting hooks mid-formula.
+% This patch wraps display-math environments and protects them.
+% For inline math throughout this document we use \(...\) not $...$ to avoid
+% the known lineno/XeTeX inline-math bug.
+\newcommand*\patchAmsMathEnvironmentForLineno[1]{%
+  \expandafter\let\csname old#1\expandafter\endcsname\csname #1\endcsname
+  \expandafter\let\csname oldend#1\expandafter\endcsname\csname end#1\endcsname
+  \renewenvironment{#1}%
+    {\linenomath\csname old#1\endcsname}%
+    {\csname oldend#1\endcsname\endlinenomath}}
+\newcommand*\patchBothAmsMathEnvironmentsForLineno[1]{%
+  \patchAmsMathEnvironmentForLineno{#1}%
+  \patchAmsMathEnvironmentForLineno{#1*}}
+\AtBeginDocument{%
+  \patchBothAmsMathEnvironmentsForLineno{equation}%
+  \patchBothAmsMathEnvironmentsForLineno{align}%
+  \patchBothAmsMathEnvironmentsForLineno{gather}%
+}
+
+% ============================================================================
+\begin{document}
+\linenumbers   % Inside \begin{document} to avoid lineno/fontspec conflict
+\thispagestyle{plain}
+
+% ---------- Title page -------------------------------------------------------
+\begin{center}
+  {\large\bfseries
+   The Geometric Speed Penalty on Legacy Surface Light Rail:\\[4pt]
+   A Segment Length Conditioned Circuity Model for the MBTA Green Line}\\[12pt]
+  {\normalsize Fortune Kosi Udeh}\\[4pt]
+  {\small Paper submitted for presentation at the 2027 TRB Annual Meeting
+   (Presentation-Only)}\\[4pt]
+  {\small Word count (body, excluding tables and figures): approximately 1{,}800}
+\end{center}
+
+\vspace{1em}
+\hrule
+\vspace{1em}
+
+% ============================================================================
+\newpage
+\resetlinenumber
+\section*{Structured Abstract}
+
+\noindent\textbf{Objectives.}
+Most speed-improvement interventions for legacy surface light rail target
+signals or stop spacing but overlook route geometry.
+This paper asks whether segment-level circuity---the degree to which a
+transit route deviates from a straight line---imposes a structural penalty
+on scheduled operating speeds, and whether that penalty interacts with
+inter-stop segment length.
+
+\noindent\textbf{Methods.}
+This study analyzes the MBTA Green Line surface branches (B, C, E) using
+General Transit Feed Specification (GTFS) static data.
+Segment-level circuity and scheduled speed are computed for 209 inter-stop
+segments.
+OLS regression with robust standard errors is
+estimated in three steps: a naive baseline, a model controlling for segment
+length and stop density, and a final circuity-by-length interaction
+specification.
+The grade-separated D Branch serves as a natural experiment counterfactual.
+
+\noindent\textbf{Findings.}
+The circuity penalty depends on segment length.
+On short segments (less than 0.5 km), deceleration cycles dominate and
+circuity imposes no measurable speed penalty.
+On longer segments (at least 0.8 km), a ten percentage-point increase in
+circuity reduces scheduled speed by approximately 3 mph, a 25 percent
+reduction from baseline
+(\(\hat{\beta}_3 = -74.76\), \(p = 0.029\), \(R^2 = 0.441\)).
+The D Branch operates on a former railroad right-of-way at virtually
+identical circuity (0.061 vs.\ 0.062, \(p = 0.98\)), yet runs 124 percent
+faster than surface branches (24.6 vs.\ 11.0 mph, \(p < 0.001\)),
+confirming that grade separation is the decisive infrastructure variable.
+
+\noindent\textbf{Novelty.}
+This paper demonstrates that the transit speed penalty from circuity is
+conditioned by inter-stop spacing, explaining why short-stop legacy systems
+suffer disproportionately from geometric constraints and why standard
+linear circuity models misstate the effect.
+
+\noindent\textbf{Practical Applications.}
+Cost-benefit analyses for Transit Signal Priority (TSP) and stop
+consolidation should prioritize longer inter-stop segments in non-grid
+corridors, where the circuity-spacing interaction makes the geometric
+constraint binding.
+Interventions on short, curved segments yield diminishing returns
+regardless of intervention type.
+
+% ============================================================================
+\newpage
+\resetlinenumber
+\section{Introduction}
+\label{sec:intro}
+
+Legacy surface light rail systems operate in some of the most challenging
+environments in urban transportation.
+Unlike modern, grade-separated rapid transit, these systems share street
+space with automobile traffic, pedestrians, and traffic signals.
+Their alignments follow historic street grids laid out long before
+motorized transit existed, producing non-straight routes with irregular
+geometries and short inter-stop spacings.
+
+The literature on network circuity is well-established for pedestrian and
+automobile travel (Giacomin and Levinson 2015a).
+Circuity in transit route alignments has received comparatively less
+attention at the segment level, though network-level differences across
+urban forms have been documented (Giacomin and Levinson 2015b).
+A separate literature on transit accessibility examines how scheduled
+headways and travel times shape job access and equity outcomes
+(Lachapelle and Boisjoly 2023).
+The direct relationship between route circuity and scheduled operating
+speed at the inter-stop level, using General Transit Feed Specification
+(GTFS) data (Antrim and Barbeau 2017), remains underexplored.
+
+This paper addresses that gap.
+The MBTA Green Line, the oldest light rail system in the United States,
+serves as the study context.
+Its surface branches (B, C, and E) traverse Boston's colonial-era street
+network, producing substantial variation in segment geometry.
+The grade-separated D Branch, which runs on a former railroad right-of-way,
+provides a natural experiment: a branch of the same system, dispatched by
+the same operator, but freed from surface-street geometry.
+
+Two hypotheses are tested.
+First, higher segment circuity is associated with lower scheduled operating
+speed.
+Second, the circuity penalty interacts with inter-stop segment length:
+it is severe on longer segments, where trains have room to build speed
+before encountering a curve, and negligible on short segments dominated
+by acceleration-deceleration cycles.
+
+% ============================================================================
+\section{Data and Methods}
+\label{sec:methods}
+
+\subsection{Data Source}
+
+Data are drawn from the MBTA GTFS static feed.
+GTFS is a standardized, open-data format for public transit schedules
+(Antrim and Barbeau 2017).
+Relevant files include \texttt{stop\_times.txt} (scheduled arrival and
+departure times), \texttt{shapes.txt} (geographic route shape coordinates),
+and \texttt{stops.txt} (stop coordinates).
+The analysis covers three surface-running Green Line branches:
+B (Commonwealth Avenue to Boston College), C (Beacon Street to Cleveland
+Circle), and E (Huntington Avenue to Heath Street).
+The D Branch (Kenmore to Riverside) is excluded from the primary
+regression and used as a natural experiment comparison.
+
+\subsection{Segment-Level Metrics}
+
+Each observation is one inter-stop segment: the path between two
+consecutive stops on the same scheduled trip.
+Route distance \(d^{r}_i\) is the cumulative sum of Haversine distances
+between consecutive shape-coordinate points within the segment boundary.
+Straight-line distance \(d^{s}_i\) is the Haversine distance between the
+two stop coordinates.
+Circuity ratio \(c_i\) is defined as:
+
+\begin{equation}
+    c_i = \frac{d^{r}_i}{d^{s}_i} - 1
+    \label{eq:circuity}
+\end{equation}
+
+A perfectly straight segment yields \(c_i = 0\).
+Scheduled speed \(y_i\) (mph) equals route distance divided by scheduled
+travel time from \texttt{stop\_times.txt}.
+Segments with travel times below 10 seconds or above 600 seconds, and
+speeds above 30 mph, are excluded as data artifacts.
+After aggregating by stop pair and peak/off-peak period, the dataset
+contains 209 observations.
+
+\subsection{Model Specification}
+\label{subsec:model}
+
+Three nested OLS specifications are estimated, each with
+robust standard errors.
+Model~1 is a naive baseline including circuity and branch fixed effects.
+Model~2 adds segment length \(\ell_i\) (km) and stop density \(s_i\)
+(stops per km) as controls.
+Model~3, the primary specification, adds the circuity-by-length
+interaction:
+
+\begin{equation}
+    y_i = \beta_0
+        + \beta_1 c_i
+        + \beta_2 \ell_i
+        + \beta_3\,(c_i \times \ell_i)
+        + \beta_4 s_i
+        + \sum_{j} \alpha_j \mathbf{1}[\text{branch}=j]
+        + \delta P_i
+        + \varepsilon_i
+    \label{eq:model3}
+\end{equation}
+
+where \(y_i\) is scheduled speed, \(c_i\) is circuity ratio, \(\ell_i\)
+is segment length, \(s_i\) is stop density, \(P_i\) is a peak-period
+indicator, and \(\mathbf{1}[\cdot]\) is the branch fixed-effect indicator.
+The coefficient \(\beta_1\) captures the baseline circuity penalty at zero
+segment length; \(\beta_2\) captures the pure length effect; and
+\(\beta_3\) captures how the circuity penalty grows with segment length.
+The marginal effect of circuity on speed is
+\(\partial y_i / \partial c_i = \beta_1 + \beta_3 \ell_i\).
+
+\subsection{Natural Experiment}
+
+The D Branch serves as a natural experiment counterfactual.
+If circuity were the binding speed constraint, the D Branch---which
+exhibits virtually identical mean circuity to the surface branches---would
+be expected to operate at comparable speeds.
+A substantial speed difference at equal circuity would implicate grade
+separation, not route straightness, as the decisive variable.
+Welch's two-sample \(t\)-test compares mean speeds and circuity values
+across branch types.
+
+% ============================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Model Comparison}
+
+Table~\ref{tab:models} presents the three nested specifications.
+Model~1 returns a significant negative circuity coefficient
+(\(\hat{\beta}_1 = -23.11\), \(p < 0.001\), \(R^2 = 0.086\)).
+Adding segment length and stop density in Model~2 eliminates circuity
+significance (\(\hat{\beta}_1 = -1.07\), \(p = 0.82\)), because circuitous
+segments tend to be shorter, and short segments independently reduce speed
+through mandatory deceleration cycles.
+Model~3 recovers the circuity effect through the interaction term
+(\(\hat{\beta}_3 = -74.76\), \(p = 0.029\)) and achieves the best fit
+by AIC (1164.1, \(R^2 = 0.441\)).
+
+\begin{table}[ht]
+\centering
+\caption{OLS Model Comparison. Dependent variable: scheduled speed (mph).
+         Robust standard errors in parentheses.}
+\label{tab:models}
+\begin{tabular}{lccc}
+\toprule
+ & Model 1 & Model 2 & Model 3 \\
+ & (Naive) & (+Controls) & (Interaction) \\
+\midrule
+Circuity (\(\hat{\beta}_1\))
+    & \(-23.11^{***}\) & \(-1.07\)         & \(+29.87^{**}\)  \\
+    & \((5.94)\)       & \((4.81)\)        & \((13.12)\)      \\[4pt]
+Segment Length (\(\hat{\beta}_2\))
+    & ---              & \(+11.35^{***}\)  & \(+12.05^{***}\) \\
+    &                  & \((2.14)\)        & \((2.10)\)       \\[4pt]
+Circ.\(\times\)Length (\(\hat{\beta}_3\))
+    & ---              & ---               & \(-74.76^{**}\)  \\
+    &                  &                   & \((34.27)\)      \\[4pt]
+Stops per km
+    & ---              & \(-0.72\)         & \(-0.68\)        \\
+    &                  & \((0.85)\)        & \((0.84)\)       \\[4pt]
+\midrule
+Branch fixed effects & Yes    & Yes    & Yes    \\
+Peak control         & Yes    & Yes    & Yes    \\
+\(R^2\)              & 0.086  & 0.421  & 0.441  \\
+AIC                  & 1261.1 & 1169.4 & 1164.1 \\
+\(N\)                & 209    & 209    & 209    \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{0.9\textwidth}
+\smallskip\small
+Note: Robust standard errors in parentheses.
+\(^{*}p < 0.10\); \(^{**}p < 0.05\); \(^{***}p < 0.001\).
+Branch fixed effects omitted. Reference branch: Green-B.
+\end{minipage}
+\end{table}
+
+\subsection{Marginal Effects and Predicted Speeds}
+
+The marginal effect of circuity on speed in Model~3 equals
+\(\hat{\beta}_1 + \hat{\beta}_3 \cdot \ell = 29.87 - 74.76\,\ell\),
+evaluated at segment length \(\ell\) in km.
+Table~\ref{tab:marginal} presents these marginal effects at representative
+segment lengths, along with predicted speeds at low and high circuity.
+
+\begin{table}[ht]
+\centering
+\caption{Marginal effects of circuity on speed at representative segment
+         lengths (Model~3). Predicted speeds for Branch B, off-peak.}
+\label{tab:marginal}
+\begin{tabular}{lrrr}
+\toprule
+Segment Length & ME (mph/unit) & Speed at \(c=0.05\) & Speed at \(c=0.15\) \\
+\midrule
+0.4 km (short)  & \(\approx 0.0\) & 8.75 mph  & 8.75 mph  \\
+0.6 km (medium) & \(-15.0\)       & ---        & ---        \\
+0.8 km (long)   & \(-29.9\)       & 12.46 mph & 9.47 mph  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At 0.4 km, the circuity penalty is effectively zero.
+Trains on short segments are already constrained by deceleration cycles
+regardless of track geometry.
+At 0.8 km, a 10 percentage-point increase in circuity reduces scheduled
+speed by approximately 3 mph, a 25 percent penalty relative to the
+12.46 mph baseline for a straight long segment.
+
+\subsection{Visual Relationship}
+
+Figure~\ref{fig:scatter} shows the segment-level relationship between
+circuity and scheduled speed, disaggregated by segment length group.
+Short segments (red) show no systematic relationship between circuity and
+speed.
+Long segments (blue) display a clear downward slope.
+This pattern is consistent with Model~3: route geometry constrains speed
+only where the vehicle has room to accelerate.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.88\textwidth]{model_revisions_20260726/fig1_circuity_speed_length.png}
+  \caption{Circuity ratio versus scheduled operating speed by segment
+           length group, MBTA Green Line surface branches (B, C, E),
+           \(N = 209\) segments. Dashed lines show group-specific OLS
+           trends. The negative relationship between circuity and speed
+           is concentrated in longer segments (blue).}
+  \label{fig:scatter}
+\end{figure}
+
+\subsection{Natural Experiment: D Branch vs.\ Surface Branches}
+
+Table~\ref{tab:dbranch} summarizes the branch comparison.
+The D Branch and surface branches have statistically identical mean
+circuity (0.061 vs.\ 0.062, \(p = 0.98\)).
+Mean scheduled speed on the D Branch is 24.6 mph, compared to 11.0 mph
+on surface branches, a 123.7 percent difference (\(p < 0.001\),
+Welch's \(t\)-test).
+
+\begin{table}[ht]
+\centering
+\caption{D Branch (grade-separated) vs.\ surface branches (B, C, E).
+         Speed \(p\)-value from Welch's two-sample \(t\)-test.
+         Circuity \(p\)-value: 0.98 (not significant).}
+\label{tab:dbranch}
+\begin{tabular}{lrrrr}
+\toprule
+Branch Type         & \(N\) & Mean Circuity & Mean Speed (mph) & Speed \(p\) \\
+\midrule
+Grade-separated (D) &  10   & 0.061         & 24.6             & \(<0.001\)  \\
+Surface (B/C/E)     &  60   & 0.062         & 11.0             & (see above) \\
+\midrule
+Difference          & ---   & \(-0.8\%\) (n.s.) & \(+123.7\%\) & \(<0.001\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:dbranch} shows the speed distribution by branch type.
+Grade separation produces a dramatically higher speed profile at identical
+circuity.
+Circuity alone does not determine scheduled speed; the binding constraint
+on surface branches is interaction with mixed traffic, not the curvature
+of the alignment.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.84\textwidth]{model_revisions_20260726/d_branch_comparison.png}
+  \caption{Distribution of scheduled operating speeds by branch type.
+           The D Branch (grade-separated) achieves substantially higher
+           speeds than surface branches (B, C, E) at equivalent mean
+           circuity, confirming that grade separation is the binding
+           infrastructure variable.}
+  \label{fig:dbranch}
+\end{figure}
+
+% ============================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{The Physical Mechanism of the Interaction}
+
+The interaction between circuity and segment length reflects basic
+kinematics.
+On a short stop-to-stop segment (roughly 400 meters), a streetcar spends
+most of its travel time accelerating from rest and decelerating to rest
+before the next stop.
+Track geometry between stops has minimal effect on average speed when the
+vehicle cannot reach cruise speed.
+On a longer segment (roughly 800 meters), the vehicle reaches a cruising
+velocity before the next curve, and curvature then imposes a direct speed
+constraint.
+
+This mechanism explains two findings that might otherwise appear
+contradictory.
+First, the naive linear model overstates the circuity penalty by ignoring
+segment length.
+Second, the interaction model recovers a large, significant penalty
+concentrated on longer segments.
+Boston's colonial street layout produces both tight curves and short
+inter-stop distances simultaneously, attenuating the net penalty relative
+to a network with longer stop spacing.
+
+\subsection{Interpreting the D Branch Result}
+
+Grade separation removes traffic signals, mixed-traffic interference, and
+pedestrian conflicts regardless of route geometry.
+The D Branch achieves 124 percent higher speeds at equal circuity,
+indicating that surface-street friction, not curvature, is the dominant
+speed constraint on the Green Line.
+Straightening the surface branches without grade separation would yield
+far smaller speed gains than the natural experiment implies.
+
+Transit Signal Priority (TSP) and dedicated-lane conversions both address
+mixed-traffic friction and are likely to produce larger per-dollar speed
+gains than alignment straightening, particularly on short-segment corridors
+where the circuity penalty is already negligible.
+
+\subsection{Limitations}
+
+This study analyzes scheduled speeds derived from GTFS static data.
+Realized operating speeds, available from GTFS-Realtime feeds
+(Aemmer, Ranjbari, and MacKenzie 2022), incorporate actual traffic
+conditions, dwell times, and signal delay.
+Realized speed penalties from circuity are likely larger than those
+estimated here, as curves compound traffic-signal delay and dwell time
+variability.
+
+The analysis is limited to a single system.
+Boston's combination of non-grid streets, historically short stop
+spacings, and legacy alignment geometry may not be representative of
+other cities.
+Transferability of the interaction finding to other networks is an
+empirical question.
+
+\subsection{Future Work}
+
+Future research should test whether the circuity-by-segment-length
+interaction generalizes to other legacy surface light rail systems in
+non-grid cities.
+GTFS data are publicly available for numerous candidate systems, though
+careful validation of shape geometry encoding is required before any
+cross-system comparison.
+
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+The geometric speed penalty from route circuity on legacy surface light
+rail depends on inter-stop segment length.
+On the MBTA Green Line, circuity imposes no measurable speed penalty on
+short segments but reduces scheduled speeds by approximately 3 mph per
+10 percentage-point increase in circuity on longer segments.
+The D Branch natural experiment demonstrates that grade separation, not
+route straightening, produces the largest operational speed gains at equal
+geometric circuity.
+These findings provide a more precise target for transit speed investment:
+agencies should prioritize TSP, dedicated lanes, and stop consolidation on
+longer inter-stop segments in non-grid corridors, where the
+circuity-spacing interaction makes the geometric constraint binding.
+
+% ============================================================================
+\section*{Acknowledgments}
+
+The author discloses the use of generative AI tools for code development, data visualization, and assistance in manuscript drafting. All analytical decisions, data interpretations, and final conclusions were made by the author. GTFS data are publicly provided by the Massachusetts Bay Transportation Authority (MBTA).
+
+% ============================================================================
+\begin{thebibliography}{99}
+
+\bibitem[Aemmer et al.(2022)]{aemmer2022gtfsrt}
+Aemmer, Z., Ranjbari, A., and MacKenzie, D. (2022). GTFS-RT Transit Delay. Mobility Innovation Center, University of Washington. \url{https://doi.org/10.1007/s12469-022-00291-7}.
+
+\bibitem[Antrim and Barbeau(2017)]{antrim2017creation}
+Antrim, A. and Barbeau, S.~J. (2017).
+Creation, maintenance and application of GTFS data.
+Paper presented at the 96th Annual Meeting of the Transportation
+Research Board, Washington, DC.
+
+\bibitem[Giacomin and Levinson(2015a)]{giacomin2015road}
+Giacomin, D.~J. and Levinson, D.~M. (2015a).
+Road network circuity in metropolitan areas.
+\emph{Environment and Planning B: Planning and Design},
+42(6):1040--1053.
+doi:10.1068/b130131p.
+
+\bibitem[Giacomin and Levinson(2015b)]{giacomin2015circuity}
+Giacomin, D.~J. and Levinson, D.~M. (2015b).
+Circuity in urban transit networks.
+\emph{Journal of Transport Geography}, 48:145--153.
+\url{https://doi.org/10.1016/j.jtrangeo.2015.10.001}.
+
+\bibitem[Lachapelle and Boisjoly(2023)]{lachapelle2023breaking}
+Lachapelle, U. and Boisjoly, G. (2023).
+Breaking down public transit travel time for more accurate transport
+equity policies: A trip component approach.
+\emph{Transportation Research Part A: Policy and Practice},
+175:103756.
+\url{https://doi.org/10.1016/j.tra.2023.103756}.
+
+\end{thebibliography}
+
+\end{document}

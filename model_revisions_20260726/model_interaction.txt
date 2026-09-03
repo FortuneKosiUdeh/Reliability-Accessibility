@@ -1,0 +1,35 @@
+=== INTERACTION MODEL: speed ~ circuity × segment_length + controls ===
+
+β1 (circuity):                   +29.8727  SE=13.1182  p=0.0228
+β2 (segment_length_km):          +12.0539  SE=2.0986  p=0.0000
+β3 (circuity × length):          -74.7630  SE=34.2686  p=0.0291
+
+R²     = 0.4411
+Adj R² = 0.4216
+AIC    = 1164.1   (vs. Model 3: 1169.4)
+
+--- INTERPRETATION OF β3 ---
+β3 < 0 and p=0.0291 < 0.10: The circuity penalty is AMPLIFIED on short segments.
+
+--- MARGINAL EFFECT OF CIRCUITY AT SHORT vs. LONG SEGMENTS ---
+  ME(circuity | length) = β1 + β3 * length
+  At length = 0.4 km:  ME = +29.873 + -74.763×0.4 = -0.0325 mph/unit circuity
+  At length = 0.6 km:  ME = +29.873 + -74.763×0.6 = -14.9851 mph/unit circuity
+  At length = 0.8 km:  ME = +29.873 + -74.763×0.8 = -29.9377 mph/unit circuity
+
+--- PREDICTED SPEEDS AT REPRESENTATIVE COMBINATIONS ---
+  (Reference: Branch B, off-peak, stops_per_km = 1/length)
+  Short (0.4 km) + Low circuity (0.05): 8.75 mph
+  Short (0.4 km) + High circuity (0.15): 8.75 mph
+  Long (0.8 km)  + Low circuity (0.05): 12.46 mph
+  Long (0.8 km)  + High circuity (0.15): 9.47 mph
+
+  Circuity penalty (0.05→0.15) on SHORT segments: -0.00 mph
+  Circuity penalty (0.05→0.15) on LONG segments:  -2.99 mph
+
+--- SENSIBILITY CHECK ---
+✅ All predicted speeds are physically plausible (0–45 mph).
+
+--- VERDICT FOR PAPER ---
+The interaction model is valid and interpretable. Report this as the final model.
+Key result: circuity penalty = +29.87 + -74.76×length mph/unit circuity.

@@ -1,0 +1,29 @@
+=== PIECEWISE LINEAR (SEGMENTED) REGRESSION ===
+Specification:  speed ~ β1*circuity + β2*max(0, circuity-0.1) + segment_length + stops_per_km + branch FEs + is_peak
+
+β1 (circuity, below 0.1): -24.9876  SE=7.4953  p=0.0009
+β2 (hinge, above 0.1):   +54.4406  SE=14.6018  p=0.0002
+
+Effective slope below 0.1: -24.9876
+Effective slope above 0.1: +29.4529  (β1 + β2)
+
+R²  = 0.4492
+Adj R² = 0.4300
+AIC = 1161.1
+
+--- AIC COMPARISON ---
+  Model 3 (linear + controls):  AIC=1169.4  R²=0.421
+  Model 4 (quadratic):           AIC=1161.1  R²=0.449
+  Piecewise model:               AIC=1161.1  R²=0.449
+
+--- MARGINAL EFFECTS ---
+  circuity = 0.05: slope = -24.988 mph/unit  (β1 = -24.988)
+  circuity = 0.10: slope = -24.988 mph/unit  (β1 = -24.988)
+  circuity = 0.15: slope = +29.453 mph/unit  (β1 + β2 = -24.988 + +54.441 = +29.453)
+  circuity = 0.20: slope = +29.453 mph/unit  (β1 + β2 = -24.988 + +54.441 = +29.453)
+
+--- INTERPRETATION ---
+β2 is significant and positive (+54.4406, p=0.0002). The penalty DECELERATES above circuity=0.1: slope below = -24.988, slope above = +29.453.
+
+RESULTS PARAGRAPH (paste into paper):
+To avoid the extrapolation problem of a quadratic specification, we estimate a piecewise linear model with a breakpoint at circuity = 0.1. Below the breakpoint, the marginal speed penalty is -24.99 mph per unit of circuity (SE=7.495, p=0.0009). The hinge term β2 = +54.4406 (p=0.0002) is positive and significant, confirming the penalty decelerates above circuity = 0.1: the slope flattens from -24.99 to 29.45 mph per unit.

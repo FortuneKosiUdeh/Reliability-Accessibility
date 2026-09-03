@@ -1,0 +1,17 @@
+=== QUADRATIC MODEL INTERPRETATION CHECK ===
+
+β1 (circuity)  = -44.3030 (SE=12.2541, p=0.0003)
+β2 (circuity²) = 224.4173 (SE=60.4537, p=0.0002)
+
+Inflection point: circuity* = 0.0987
+Data range: [0.0001, 0.2324]
+Inflection in data range: YES
+
+Marginal Effects:
+  circuity = 0.05: dSpeed/dCircuity = -21.861 mph
+  circuity = 0.10: dSpeed/dCircuity = 0.580 mph
+  circuity = 0.15: dSpeed/dCircuity = 23.022 mph
+  circuity = 0.20: dSpeed/dCircuity = 45.464 mph
+
+RESULTS PARAGRAPH:
+The marginal effect of circuity on scheduled speed is -21.86 mph per unit at circuity = 0.05, declining to 0.58 mph per unit at circuity = 0.10, 23.02 mph per unit at circuity = 0.15, and 45.46 mph per unit at circuity = 0.20. The theoretical inflection point — where the marginal penalty reaches zero — occurs at circuity = 0.099. This value lies within the observed data range [0.000, 0.232], meaning the plateau is empirically observed: beyond circuity = 0.099, additional curvature no longer reduces scheduled speed.

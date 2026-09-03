@@ -1,0 +1,252 @@
+{
+  "_comment": "GeotechnicalTimeTax v5.0 — Substrate Thermal Moderator Model (Rule 5: ALL parameters managed here)",
+  "project": {
+    "name": "Geotechnical Time Tax — Thermal Substrate Model",
+    "version": "5.0.0",
+    "hypothesis": "Surficial geology substrate (Landfill vs. Glacial Till vs. Bedrock/Stable Alluvium) moderates the slope of the temperature-degradation curve for CWR track. Weak subgrades (historic marine/tidal landfill) provide degraded lateral ballast confinement, lowering the critical temperature threshold at which track buckling events and heat-related speed restrictions are triggered. The substrate moderates the slope (interaction term), not the intercept.",
+    "crs_geographic": "EPSG:4326",
+    "crs_projected": "EPSG:32619"
+  },
+  "paths": {
+    "raw_gtfs_dir":             "data/raw/gtfs/gtfs_extracted",
+    "raw_sr_csv":               "data/raw/speed_restrictions/sr_2024.csv",
+    "raw_speed_restrictions":   "data/raw/speed_restrictions/sr_2024.csv",
+    "raw_noaa_csv":             "data/raw/noaa_temperature/USW00014739.csv",
+    "raw_surficial_geology_dir":"data/raw/surficial_geology",
+    "derived_dir":              "data/derived",
+    "graph_baseline_transit":   "data/derived/network_graph.gpickle",
+    "graph_degraded_v4":        "data/derived/network_graph_degraded_v4.gpickle",
+    "graph_full_baseline":      "data/derived/network_full_baseline_offpeak.gpickle",
+    "graph_full_degraded":      "data/derived/network_full_degraded_v4.gpickle",
+    "__legacy_note":            "raw_census_tracts, raw_lodes_wac, cbg_boundaries deprecated in v5.0 — geotechnical model only"
+  },
+  "network": {
+    "rapid_transit_route_types": [0, 1],
+    "__route_type_note": "0=tram/streetcar (Green Line), 1=subway (Red/Orange/Blue)",
+    "rapid_transit_line_ids": ["Red", "Orange", "Blue", "Green-B", "Green-C", "Green-D", "Green-E"],
+    "walk_speed_mph": 3.0,
+    "walk_buffer_m": 800,
+    "snap_distance_threshold_m": 150
+  },
+  "isochrone": {
+    "commute_window_start": "22:00:00",
+    "commute_window_end":   "23:59:00",
+    "__window_note": "v4.0: Off-peak window 22:00–midnight. Low-frequency schedules amplify SR impact via missed transfers.",
+    "travel_time_threshold_min": 30,
+    "__threshold_note": "30-min cutoff retained from v3.0 — maximally sensitive to edge-level delays",
+    "travel_time_threshold_min_v2": 45,
+    "travel_time_threshold_min_v3": 30
+  },
+  "speed_restrictions": {
+    "analysis_year": 2024,
+    "aggregate_method": "worst_day",
+    "numeric_mph_parse_regex": "([0-9]+(?:\\.[0-9]+)?)\\s*mph"
+  },
+  "centrality": {
+    "enabled": true,
+    "method": "edge_betweenness",
+    "__method_note": "Edge betweenness centrality C_B(e) = fraction of all shortest paths passing through edge e",
+    "normalization": "global",
+    "__norm_note": "Divide raw C_B scores by the global maximum to normalize to [0,1]",
+    "penalty_formula": "t_v4.1(e) = t_baseline(e) + L*(1/V_rest - 1/V_max)*3600 * C_B_norm(e)",
+    "__penalty_note": "v4.1: Continuous physical Δt replaces binary v4.0 flag. Severe restrictions (e.g. 40→10 mph) carry ~12× more delay than minor ones (40→38 mph) per unit length."
+  },
+  "velocity_deficit": {
+    "formula": "delta_t_s = L_miles * (1/V_rest_mph - 1/V_max_mph) * 3600",
+    "v_rest_source": "MassDOT SR log field: restriction_speed_mph",
+    "v_max_source": "MBTA GTFS baseline: seg_dist_mi / (t_baseline_s / 3600) using TIGER stop geometry EPSG:32619",
+    "length_source": "MassDOT SR log field: restriction_distance_ft (converted to miles via /5280)",
+    "units_check": "miles * (1/mph - 1/mph) * (s/h) = miles * (h/mile) * (s/h) = seconds",
+    "guard_conditions": [
+      "V_max must be > 0 (non-degenerate geometry)",
+      "V_max must be > V_rest (restriction is genuinely speed-limiting)",
+      "delta_t must be >= 0 (no speedup from restriction)"
+    ]
+  },
+  "tqi": {
+    "__note": "TQI regression parameters for 06-run-tqi-threshold-regression.py. All analytical controls managed here (Rule 5).",
+
+    "input_schema": {
+      "__note": "Expected columns in the TQI CSV supplied by user. Path set via paths.tqi_upload_path.",
+      "required_columns": [
+        "segment_id",
+        "line",
+        "chainage_ft",
+        "substrate_class",
+        "gauge_deviation_in",
+        "alignment_deviation_in",
+        "profile_deviation_in",
+        "twist_deviation_in",
+        "tqi_composite",
+        "measurement_date",
+        "maintenance_event_flag",
+        "days_since_last_tamp",
+        "restriction_speed_mph",
+        "sr_active_flag"
+      ],
+      "__column_notes": {
+        "tqi_composite": "Scalar TQI = RMS of (gauge_dev, alignment_dev, profile_dev, twist_dev) standardized in-house. Lower is better.",
+        "maintenance_event_flag": "1 = tamping or ballast correction performed on this segment in the prior maintenance cycle. 0 = no recent event.",
+        "days_since_last_tamp": "Integer days elapsed since most recent tamping event. Used in Hypothesis B decay regression.",
+        "sr_active_flag": "1 = MassDOT speed restriction active on this segment on measurement_date. 0 = no restriction.",
+        "substrate_class": "One of: Landfill | Glacial_Till | Bedrock_Stable  (from USGS SIM 3402 surficial geology join)."
+      }
+    },
+
+    "tqi_components": {
+      "__note": "Component weights for composite TQI. RMS-based scalar. Change weights here only.",
+      "gauge_weight":     1.0,
+      "alignment_weight": 1.0,
+      "profile_weight":   1.0,
+      "twist_weight":     1.0,
+      "__formula": "tqi_composite = sqrt(mean(w_i * dev_i^2))  over {gauge, alignment, profile, twist}"
+    },
+
+    "hypothesis_a": {
+      "__description": "Threshold Shock — Landfill segments trigger SR at lower TQI levels than Bedrock/Till.",
+      "dependent_variable": "sr_active_flag",
+      "__dv_note": "Binary outcome: 1 = speed restriction active, 0 = no restriction.",
+      "model": "logit",
+      "__model_note": "Logistic regression (statsmodels Logit). Clustered SE by segment_id.",
+      "independent_variables": ["tqi_composite"],
+      "interaction_terms":     ["tqi_composite:substrate_Landfill", "tqi_composite:substrate_GlacialTill"],
+      "substrate_dummies":     ["substrate_Landfill", "substrate_GlacialTill"],
+      "reference_substrate":   "Bedrock_Stable",
+      "__interaction_note": "Key test: β(tqi × Landfill) < β(tqi × Bedrock) — Landfill units cross the SR threshold at lower TQI.",
+      "significance_alpha": 0.05,
+      "min_segments_per_class": 10,
+      "__min_note": "Rule 3: assert ≥10 segments per substrate class before fitting. Halt if violated."
+    },
+
+    "hypothesis_b": {
+      "__description": "Maintenance Recidivism Decay Rate — Landfill segments re-degrade faster post-tamping than Bedrock/Till.",
+      "dependent_variable": "tqi_composite",
+      "__dv_note": "Continuous outcome: TQI score at time of measurement, post-maintenance window only.",
+      "model": "ols",
+      "__model_note": "OLS with HC3 heteroskedasticity-robust standard errors (statsmodels OLS with cov_type='HC3').",
+      "independent_variables": ["days_since_last_tamp"],
+      "interaction_terms":     ["days_since_last_tamp:substrate_Landfill", "days_since_last_tamp:substrate_GlacialTill"],
+      "substrate_dummies":     ["substrate_Landfill", "substrate_GlacialTill"],
+      "reference_substrate":   "Bedrock_Stable",
+      "__interaction_note": "Key test: β(days × Landfill) > β(days × Bedrock) — Landfill TQI decays faster per unit time after maintenance.",
+      "post_maintenance_window_days": 180,
+      "__window_note": "Filter to observations within 180 days of last tamping event to isolate decay trajectory.",
+      "significance_alpha": 0.05,
+      "min_post_maintenance_obs": 20,
+      "__obs_note": "Rule 3: assert ≥20 post-maintenance observations before fitting. Halt if violated."
+    },
+
+    "output_files": {
+      "hyp_a_results":      "data/derived/tqi_hyp_a_logit_results.csv",
+      "hyp_b_results":      "data/derived/tqi_hyp_b_ols_results.csv",
+      "tqi_summary_stats":  "data/derived/tqi_substrate_summary.csv",
+      "provenance":         "data/derived/provenance_tqi_regression.json"
+    }
+  },
+  "geotechnical": {
+    "__note": "v5.0 Thermal Substrate Moderator Model parameters",
+    "surficial_geology_shp": "data/raw/surficial_geology/SURFGEO24K_MAPUNIT_POLY.shp",
+    "geology_source_citation": "Stone et al., 2018, USGS Scientific Investigations Map 3402",
+    "geology_url": "https://pubs.er.usgs.gov/publication/sim3402",
+    "geology_crs_native": "EPSG:26986",
+    "__crs_note": "SIM 3402 shapefile is in MA State Plane (EPSG:26986). Scripts reproject to EPSG:32619.",
+    "substrate_classes": ["Landfill", "Glacial_Till", "Bedrock_Stable"],
+    "baseline_substrate": "Bedrock_Stable",
+    "__baseline_note": "Bedrock_Stable = reference group. β₂ and β₃ for Landfill and Glacial_Till are marginal effects vs. this baseline.",
+    "heat_threshold_c": 32.0,
+    "__heat_threshold_note": "32°C (~90°F) = MBTA operational heat alert threshold per MassDOT Rail Infrastructure Division protocols",
+    "cdd_base_c": 18.0,
+    "__cdd_base_note": "18°C CDD base temperature per ISO 15927-6 and ASHRAE 90.1 — international standard for thermal demand on infrastructure. CDD_d = max(0, TMAX_C - 18).",
+    "thermal_roll_days": 3,
+    "__roll_note": "3-day rolling maximum to capture steel rail and ballast thermal memory (AREMA Ch. 30 CWR temperature analysis)",
+    "thermal_predictor": "TMAX_C",
+    "__predictor_note": "Primary thermal IV: TMAX_C (daily maximum). Alternative: heat_index_3d (3-day rolling max). Change here — never in script code (Rule 5).",
+    "line_max_speeds_mph": {
+      "Red Line":    55,
+      "Orange Line": 55,
+      "Blue Line":   50,
+      "Green Line":  25,
+      "__source":    "MBTA Operations Planning — maximum authorized operating speeds"
+    },
+    "sjoin_predicate": "within",
+    "sjoin_fallback_distance_m": 500,
+    "min_cell_size_n": 30,
+    "join_match_rate_floor": 0.80,
+    "unknown_class_ceiling": 0.20
+  },
+  "tdi": {
+    "method": "pca_with_equal_weight_fallback",
+    "pca_min_variance_explained": 0.60,
+    "input_variables": ["pct_low_income", "pct_minority", "pct_zero_vehicle"],
+    "output_column": "TDI",
+    "vif_hard_stop": 5.0,
+    "vif_warn_threshold": 2.0,
+    "census_resolution": "block_group",
+    "__resolution_note": "v4.0: CBG level (12-digit GEOID). Target n≈500+ vs n≈159 at tract level."
+  },
+  "regression": {
+    "spatial_weights_method": "queen",
+    "significance_threshold": 0.05,
+    "__v5_specs": "Three moderated regression specs: OLS_HC3, Logit, LSDV-within",
+    "__ols_note":   "Continuous DV: velocity_deficit_mph. HC3 robust SE for heteroskedasticity.",
+    "__logit_note": "Binary DV: sr_new_start. Clustered SE by SR_ID.",
+    "__lsdv_note":  "Within-segment panel: SR_ID FE absorb time-invariant confounders. Identifies thermal slope only.",
+    "verdict_threshold_n_specs": 2,
+    "__verdict_note": "Hypothesis CONFIRMED if β₃(Landfill×Temp) positive and p<0.05 in >= 2 of 3 specifications.",
+    "lamp_headway_floor_seconds": 30,
+    "__floor_note": "Minimum headway used in W-matrix coupling weight (1/headway). Guards against degenerate near-zero coupling. EDA-validated: observed min headway in 5% sample was >1s.",
+    "lamp_headway_cap_seconds": 3600,
+    "__cap_note": "Maximum headway admitted to W-matrix coupling computation. Caps end-of-service gaps (observed max 55,270s trunk / 67,349s branch in 5% sample). Values above this ceiling produce near-zero weights that corrupt W. Rule 5: change here only.",
+    "lamp_analysis_year": 2024,
+    "__year_note": "Service date filter for lamp_cache headway extraction. Restricts to the SR panel analysis year to avoid COVID service-cut contamination (2020-2021 headways unrepresentative of normal operations).",
+    "lamp_revenue_only": true,
+    "__revenue_note": "Filter lamp_cache to is_revenue==True before headway computation. Excludes non-revenue deadhead trips which inflate apparent service frequency and depress headway estimates, producing spuriously strong W[i,j] coupling weights."
+  },
+  "cbd_reference": {
+    "name": "Boston City Hall / Government Center",
+    "lat": 42.3601,
+    "lon": -71.0589,
+    "__source": "ESRI StreetMap geocoded centroid, verified against MassGIS"
+  },
+  "census_api": {
+    "acs_year": 2022,
+    "acs_dataset": "acs/acs5",
+    "state_fips": "25",
+    "county_fips": ["017", "025", "021", "009", "023"],
+    "__county_note": "Suffolk, Norfolk, Middlesex, Essex, Plymouth",
+    "resolution": "block_group",
+    "__resolution_note": "v4.0 upgrade: block group level for finer spatial resolution and larger n",
+    "tiger_bg_url": "https://www2.census.gov/geo/tiger/TIGER2022/BG/tl_2022_25_bg.zip",
+    "__tiger_note": "Census TIGER/Line 2022 block group boundaries for Massachusetts (state FIPS 25)",
+    "variables": {
+      "B19001_001E": "total_hh",
+      "B19001_002E": "hh_lt10k",
+      "B03002_001E": "total_pop",
+      "B03002_003E": "white_non_hispanic",
+      "B25044_001E": "occ_units_total",
+      "B25044_003E": "owner_zero_vehicle",
+      "B25044_010E": "renter_zero_vehicle"
+    },
+    "__vehicle_note": "B08201 is suppressed at block-group level. B25044 (Tenure by Vehicles Available) provides owner (B25044_003E) and renter (B25044_010E) zero-vehicle counts at BG resolution. pct_zero_vehicle = (B25044_003E + B25044_010E) / B25044_001E.",
+    "__api_key_env_var": "CENSUS_API_KEY",
+    "__api_key_note": "Set CENSUS_API_KEY in .env. Required for block-group level pulls to avoid throttling."
+  },
+  "causal_analysis": {
+    "__note": "Parameters for 08-causal-substrate-slowzones.py. All thresholds managed here (Rule 5).",
+    "propensity_trim_lo":  0.05,
+    "propensity_trim_hi":  0.95,
+    "__trim_note": "Common-support trim: drop units with P(D=1|X) outside [0.05, 0.95] before IPW/AIPW.",
+    "max_trim_fraction":   0.20,
+    "__max_trim_note": "Rule 3 assertion: if >20% of sample trimmed, halt — positivity assumption is too severely violated.",
+    "n_permutations":      1000,
+    "__perm_note": "Placebo permutation test: shuffle treatment label 1000 times, compare observed τ to null distribution.",
+    "rdd_kernel":          "triangular",
+    "__kernel_note": "Triangular kernel for local polynomial RDD (standard CCT choice; downweights obs far from cutoff).",
+    "matching_k":          3,
+    "__match_note": "K nearest neighbors in propensity score space for the Abadie-Imbens ATT estimator.",
+    "geology_crs":         "EPSG:26986",
+    "working_crs":         "EPSG:32619",
+    "significance_alpha":  0.05,
+    "__alpha_note": "Two-sided significance threshold for all hypothesis tests in script 08."
+  }
+}

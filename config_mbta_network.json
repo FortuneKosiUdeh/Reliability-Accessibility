@@ -1,0 +1,152 @@
+{
+  "_comment": "MBTA Transit Network Robustness — v1.0 (Rule 5: ALL parameters managed here, never in script code)",
+  "project": {
+    "name": "MBTA Rail Network Robustness — Open-Data Study",
+    "version": "1.0.0",
+    "gtfs_feed_version_date": "see data/raw/mbta_network/gtfs/feed_info.txt",
+    "crs_geographic": "EPSG:4326",
+    "crs_projected": "EPSG:32619",
+    "hypotheses": {
+      "H1": "High-betweenness centrality stations exhibit statistically higher intra-day headway variance net of scheduled headway and line fixed effects.",
+      "H2": "Schedule padding (systematic delay component) is a statistically significant predictor of peak/off-peak headway ratio — encoding latent supply-side capacity constraints.",
+      "H3": "Graph efficiency loss gradient under sequential betweenness-ordered station removal is a statistically significant predictor of observed trip-cancellation rates."
+    }
+  },
+
+  "paths": {
+    "raw_gtfs_dir":             "data/raw/mbta_network/gtfs/gtfs_extracted",
+    "raw_gtfs_rt_dir":          "data/raw/mbta_network/gtfs_rt",
+    "raw_opmi_dir":             "data/raw/mbta_network/opmi",
+    "derived_dir":              "data/derived/mbta_network",
+    "graph_lspace":             "data/derived/mbta_network/graph_lspace.gpickle",
+    "graph_pspace":             "data/derived/mbta_network/graph_pspace.gpickle",
+    "centrality_csv":           "data/derived/mbta_network/node_centrality.csv",
+    "headway_variance_csv":     "data/derived/mbta_network/headway_variance.csv",
+    "schedule_deviation_csv":   "data/derived/mbta_network/schedule_deviation.csv",
+    "systematic_delay_csv":     "data/derived/mbta_network/systematic_delay.csv",
+    "efficiency_curve_csv":     "data/derived/mbta_network/efficiency_curve.csv",
+    "opmi_cancellation_csv":    "data/derived/mbta_network/opmi_cancellation.csv",
+    "regression_h1_output":     "data/derived/mbta_network/regression_h1_results.csv",
+    "regression_h2_output":     "data/derived/mbta_network/regression_h2_results.csv",
+    "regression_h3_output":     "data/derived/mbta_network/regression_h3_results.csv",
+    "provenance_json":          "data/derived/mbta_network/provenance.json"
+  },
+
+  "network": {
+    "rapid_transit_route_types": [0, 1],
+    "__route_type_note": "0 = streetcar/tram (Green Line), 1 = subway (Red/Orange/Blue). GTFS spec.",
+    "rapid_transit_route_ids": ["Red", "Orange", "Blue", "Green-B", "Green-C", "Green-D", "Green-E"],
+    "graph_representation": "lspace",
+    "__graph_note": "lspace = L-Space: nodes are stations, edges connect consecutive stops on a route. pspace = P-Space: any two stops sharing a route are directly connected. Change here to switch architecture.",
+    "snap_distance_threshold_m": 150,
+    "__snap_note": "Maximum distance (meters) to snap a stop point to nearest line geometry. Assertion: stops beyond this threshold are flagged and halted (Rule 3).",
+    "min_stop_count_per_route": 3,
+    "__min_stop_note": "Rule 3 assertion: routes with fewer than 3 stops are degenerate and halt execution."
+  },
+
+  "centrality": {
+    "metrics": ["betweenness", "degree", "eigenvector", "closeness"],
+    "__metrics_note": "All four computed in 01-clean-gtfs.py. H1 regression uses betweenness and degree as primary IVs.",
+    "betweenness_normalization": true,
+    "__bc_norm_note": "Normalize BC to [0,1] by dividing by max(BC) across all nodes. Enables cross-line comparability.",
+    "weight_attribute": null,
+    "__weight_note": "null = unweighted graph for topology analysis (H1/H3). Set to 'headway_s' to weight by scheduled service frequency for supply-side analysis (H2).",
+    "efficiency_formula": "E(G) = (1 / (N*(N-1))) * sum(1/d(i,j)) for all i != j",
+    "__efficiency_note": "Global efficiency. Computed via networkx.global_efficiency(G). Undefined for disconnected graphs — assertion required.",
+    "removal_strategy": "betweenness_descending",
+    "__removal_note": "H3 targeted removal order. Options: betweenness_descending | degree_descending | random. Change here only."
+  },
+
+  "headway": {
+    "analysis_lines": ["Red", "Orange", "Blue", "Green-B", "Green-C", "Green-D", "Green-E"],
+    "peak_window_start_hhmm": "07:00",
+    "peak_window_end_hhmm":   "09:00",
+    "__peak_note": "AM peak per MBTA Service Delivery Policy (public). Change here to test PM peak (16:00–18:00).",
+    "offpeak_window_start_hhmm": "10:00",
+    "offpeak_window_end_hhmm":   "14:00",
+    "__offpeak_note": "Midday off-peak window. Used for peak/off-peak headway ratio in H2.",
+    "headway_floor_seconds": 30,
+    "__floor_note": "Minimum inter-vehicle gap admitted to variance computation. Below this is data noise (duplicate pings). Rule 3: assert before computing sigma^2.",
+    "headway_cap_seconds": 3600,
+    "__cap_note": "Maximum gap admitted. Values above this (end-of-service gaps) are excluded from the headway distribution.",
+    "variance_metric": "empirical_variance",
+    "__variance_note": "sigma^2_H = sample variance of observed inter-vehicle gaps at each stop across the analysis window. H1 dependent variable."
+  },
+
+  "schedule_deviation": {
+    "deviation_formula": "delta_t = actual_arrival_unix - scheduled_arrival_unix (seconds, signed)",
+    "__sign_note": "Positive = late. Negative = early. Both are deviations. |delta_t| is not used — signed values identify systematic early/late bias.",
+    "stage1_fixed_effects": ["stop_id", "direction_id", "time_of_day_bin", "day_of_week"],
+    "__fe_note": "Stage 1 OLS: delta_t ~ stop FE + direction FE + TOD bin FE + DOW FE. Residuals = stochastic component. Stop FE = systematic_delay(s).",
+    "time_of_day_bins": {
+      "early_am":  ["04:00", "06:59"],
+      "am_peak":   ["07:00", "09:00"],
+      "midday":    ["09:01", "15:59"],
+      "pm_peak":   ["16:00", "18:30"],
+      "evening":   ["18:31", "23:59"]
+    },
+    "__bins_note": "TOD bins aligned to MBTA Service Delivery Policy public definitions. Change bin boundaries here only.",
+    "min_observations_per_stop": 30,
+    "__min_obs_note": "Rule 3 assertion: stops with fewer than 30 trip-update observations are excluded from Stage 1 estimation to prevent unreliable fixed-effect estimates.",
+    "se_estimator": "HAC_newey_west",
+    "__se_note": "Newey-West HAC standard errors for H1 panel regression (autocorrelation in headway sequences). HC3 for H2 cross-sectional OLS."
+  },
+
+  "gtfs_rt": {
+    "feed_url_trip_updates":    "https://api-v3.mbta.com/feed/trip_updates",
+    "feed_url_vehicle_positions": "https://api-v3.mbta.com/feed/vehicle_positions",
+    "__api_key_env_var": "MBTA_API_KEY",
+    "__api_note": "Set MBTA_API_KEY in .env. Without key, rate limit is 20 req/min. With key: 1000 req/min.",
+    "archive_source": "MBTA OPMI Performance Dashboard",
+    "archive_url": "https://www.mbta.com/developers/gtfs-rt",
+    "min_archive_months": 6,
+    "__archive_note": "Rule 3 assertion: halt if archive depth < 6 months. H2 stop fixed-effects require >= 6 months for reliable estimation.",
+    "rt_crs": "EPSG:4326",
+    "__rt_crs_note": "GTFS-RT vehicle positions report lat/lon in WGS84. Rule 3: assert CRS == EPSG:4326 before any spatial join."
+  },
+
+  "opmi": {
+    "cancellation_metric": "pct_trips_cancelled",
+    "__metric_note": "H3 dependent variable. OPMI publishes monthly scheduled vs. delivered trip counts by route. pct_cancelled = (scheduled - delivered) / scheduled.",
+    "opmi_dashboard_url": "https://www.mbta.com/performance-metrics",
+    "opmi_data_portal_url": "https://mbta-massdot.opendata.arcgis.com/",
+    "aggregation_level": "route_month",
+    "__aggregation_note": "OPMI cancellation data is available at route-month granularity. H3 regression N = n_routes * n_months. Minimum 12 months required for adequate power.",
+    "min_months_for_h3": 12,
+    "__h3_power_note": "With 7 routes (Red/Orange/Blue/Green B/C/D/E) × 12 months = 84 observations."
+  },
+
+  "regression": {
+    "significance_alpha": 0.05,
+    "lamp_revenue_only": true,
+    "lamp_headway_floor_seconds": 30,
+    "lamp_headway_cap_seconds": 3600,
+    "lamp_analysis_year": 2024,
+    "h1": {
+      "model": "OLS_panel_HAC",
+      "dependent_variable": "headway_variance_s2",
+      "independent_variables": ["betweenness_centrality", "degree_centrality", "scheduled_headway_s"],
+      "fixed_effects": ["line"],
+      "se_type": "HAC_newey_west",
+      "__h1_note": "sigma^2_H(s) = beta0 + beta1*BC(s) + beta2*DC(s) + beta3*sched_headway(s) + gamma_line + epsilon"
+    },
+    "h2": {
+      "model": "OLS_2stage",
+      "stage1_dv": "delta_t_seconds",
+      "stage1_fe": ["stop_id", "direction_id", "tod_bin", "dow"],
+      "stage2_dv": "systematic_delay_s",
+      "stage2_ivs": ["peak_offpeak_headway_ratio", "betweenness_centrality"],
+      "se_type": "HC3",
+      "__h2_note": "Two-stage. Stage1 extracts stop FE as systematic_delay(s). Stage2 cross-sectional OLS on ~120 stop-level obs per line."
+    },
+    "h3": {
+      "model": "OLS_panel",
+      "dependent_variable": "pct_trips_cancelled",
+      "independent_variables": ["efficiency_loss_gradient"],
+      "fixed_effects": ["line", "month"],
+      "se_type": "HC3",
+      "__h3_note": "gradient_k = delta_E(G_k) - delta_E(G_{k-1}). Aggregated to route level to match OPMI cancellation granularity."
+    },
+    "verdict_rule": "hypothesis SUPPORTED if primary IV p < 0.05 and sign matches theoretical prediction in the base specification"
+  }
+}

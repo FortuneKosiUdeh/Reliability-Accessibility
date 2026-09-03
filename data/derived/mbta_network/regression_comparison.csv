@@ -1,0 +1,3 @@
+Model,DV,N,R²,β(variance_scaled),β(poverty_rate),β(interaction),p(interaction),Interaction Sig?,SEs
+Old Model,accessibility_loss (TAUTOLOGICAL),108,0.9508,6.031,360.0925,-28.4337,0.2997,n.s.,HC3
+New Model,CV = std_hw / median_hw,108,0.1036,-0.0039,-0.5013,0.0235,0.8576,n.s.,HC3
